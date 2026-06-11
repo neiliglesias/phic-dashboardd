@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PHIC Hospital Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --surface3: #1e2d45;
+    --border: #1f3058;
+    --accent: #2563eb;
+    --accent2: #06b6d4;
+    --accent3: #8b5cf6;
+    --accent4: #f59e0b;
+    --accent5: #10b981;
+    --danger: #ef4444;
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --card-glow: 0 0 0 1px var(--border), 0 4px 24px rgba(37,99,235,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* TOP NAV */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .logo-badge {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    width: 36px; height: 36px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px; letter-spacing: -0.5px;
+    font-family: 'Space Grotesk', sans-serif;
+  }
+  .topbar-title { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; color: var(--text); }
+  .topbar-subtitle { font-size: 11px; color: var(--text3); margin-top: 1px; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+  .upload-btn {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--accent);
+    color: #fff;
+    border: none; border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    transition: background 0.2s;
+  }
+  .upload-btn:hover { background: #1d4ed8; }
+  #fileInput { display: none; }
+
+  .status-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--text2);
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); }
+  .dot.active { background: var(--accent5); box-shadow: 0 0 8px var(--accent5); }
+
+  /* LAYOUT */
+  .main { padding: 20px 28px; max-width: 1600px; margin: 0 auto; }
+
+  /* UPLOAD ZONE */
+  #uploadZone {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 60px 20px;
+    margin-bottom: 24px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: var(--surface);
+    text-align: center;
+  }
+  #uploadZone:hover, #uploadZone.drag-over {
+    border-color: var(--accent);
+    background: rgba(37,99,235,0.05);
+  }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; }
+  .upload-title { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+  .upload-sub { font-size: 13px; color: var(--text2); max-width: 400px; }
+  .upload-formats {
+    display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; justify-content: center;
+  }
+  .fmt-tag {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 3px 10px; font-size: 11px; color: var(--text3);
+  }
+
+  /* SLICERS */
+  .slicers-bar {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px;
+    margin-bottom: 20px;
+    align-items: flex-end;
+  }
+  .slicer-group { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+  .slicer-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+  .slicer-select {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Inter', sans-serif; font-size: 12px;
+    border-radius: 6px; padding: 7px 10px; cursor: pointer;
+    outline: none; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394a3b8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+    padding-right: 28px;
+  }
+  .slicer-select:focus { border-color: var(--accent); }
+  .reset-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--text2);
+    border-radius: 6px; padding: 7px 14px; font-size: 12px; cursor: pointer;
+    font-family: 'Inter', sans-serif; transition: 0.2s; align-self: flex-end;
+  }
+  .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .record-count {
+    margin-left: auto; align-self: center;
+    font-size: 12px; color: var(--text3);
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 12px;
+  }
+  .record-count span { color: var(--accent2); font-weight: 600; }
+
+  /* KPI ROW */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 18px 16px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  }
+  .kpi-card.k1::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .kpi-card.k2::before { background: linear-gradient(90deg, var(--accent5), #059669); }
+  .kpi-card.k3::before { background: linear-gradient(90deg, var(--accent4), #d97706); }
+  .kpi-card.k4::before { background: linear-gradient(90deg, var(--accent3), #7c3aed); }
+  .kpi-card.k5::before { background: linear-gradient(90deg, var(--danger), #dc2626); }
+  .kpi-icon { font-size: 22px; margin-bottom: 10px; }
+  .kpi-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-bottom: 4px; }
+  .kpi-value { font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; line-height: 1; margin-bottom: 6px; }
+  .kpi-sub { font-size: 11px; color: var(--text2); }
+  .kpi-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; margin-top: 4px; }
+  .kpi-delta.pos { color: var(--accent5); }
+  .kpi-delta.neg { color: var(--danger); }
+  .kpi-delta.neu { color: var(--accent4); }
+
+  /* CHART GRID */
+  .chart-grid-top {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .chart-grid-bot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    position: relative;
+  }
+  .card-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .card-title { font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; color: var(--text); }
+  .card-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .card-tag {
+    font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 4px;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text3);
+  }
+  .chart-wrap { position: relative; }
+
+  /* DEEP ANALYSIS TABLE */
+  .analysis-section { margin-bottom: 14px; }
+  .section-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--text3); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .data-table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th {
+    background: var(--surface2); color: var(--text3);
+    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 10px 12px; text-align: left; white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 9px 12px; border-bottom: 1px solid rgba(31,48,88,0.5);
+    color: var(--text); white-space: nowrap;
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(37,99,235,0.05); }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 10px;
+    font-size: 10px; font-weight: 600;
+  }
+  .pill-blue { background: rgba(37,99,235,0.15); color: #60a5fa; }
+  .pill-green { background: rgba(16,185,129,0.15); color: #34d399; }
+  .pill-amber { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .pill-red { background: rgba(239,68,68,0.15); color: #f87171; }
+  .pill-purple { background: rgba(139,92,246,0.15); color: #a78bfa; }
+
+  .bar-mini { height: 4px; border-radius: 2px; background: var(--border); margin-top: 4px; }
+  .bar-fill { height: 100%; border-radius: 2px; }
+
+  /* HEATMAP */
+  .heatmap-grid { display: flex; flex-direction: column; gap: 4px; }
+  .heatmap-row { display: flex; gap: 4px; align-items: center; }
+  .heatmap-label { font-size: 10px; color: var(--text3); width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .heatmap-cells { display: flex; gap: 4px; flex: 1; }
+  .heatmap-cell {
+    flex: 1; height: 24px; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 600; cursor: default;
+    transition: transform 0.1s;
+  }
+  .heatmap-cell:hover { transform: scale(1.1); }
+  .heatmap-col-labels { display: flex; gap: 4px; padding-left: 84px; margin-bottom: 4px; }
+  .heatmap-col-label { flex: 1; text-align: center; font-size: 9px; color: var(--text3); }
+
+  /* WATERFALL / GAUGE */
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+  .gauge-val { font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; margin-top: -20px; }
+  .gauge-label { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .gauge-tiers { display: flex; gap: 10px; margin-top: 14px; width: 100%; }
+  .tier-item { flex: 1; text-align: center; }
+  .tier-val { font-size: 13px; font-weight: 600; }
+  .tier-label { font-size: 9px; color: var(--text3); margin-top: 2px; }
+
+  /* LOADING SKELETON */
+  .skeleton { background: linear-gradient(90deg, var(--surface) 25%, var(--surface2) 50%, var(--surface) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 1200px) {
+    .kpi-row { grid-template-columns: repeat(3, 1fr); }
+    .chart-grid-top { grid-template-columns: 1fr 1fr; }
+    .chart-grid-top .card:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 768px) {
+    .main { padding: 14px; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid-top, .chart-grid-bot { grid-template-columns: 1fr; }
+    .slicers-bar { flex-direction: column; }
+    .slicer-group { min-width: 100%; }
+    .record-count { margin-left: 0; }
+  }
+
+  /* TOOLTIP */
+  .tooltip-custom {
+    position: absolute; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 11px; color: var(--text);
+    pointer-events: none; white-space: nowrap; z-index: 99;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  /* NOTICE */
+  .notice {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(37,99,235,0.08); border: 1px solid rgba(37,99,235,0.25);
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 12px; color: #93c5fd;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-badge">PH</div>
+    <div>
+      <div class="topbar-title">PHIC Hospital Analytics</div>
+      <div class="topbar-subtitle">Case Rate · Billing · Diagnosis · Doctor Performance</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="status-badge">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">No data loaded</span>
+    </div>
+    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+      ⬆ Upload Excel
+    </button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- UPLOAD ZONE -->
+  <div id="uploadZone" onclick="document.getElementById('fileInput').click()"
+       ondragover="event.preventDefault(); this.classList.add('drag-over')"
+       ondragleave="this.classList.remove('drag-over')"
+       ondrop="handleDrop(event)">
+    <div class="upload-icon">📊</div>
+    <div class="upload-title">Drop your PHIC Hospital Excel file here</div>
+    <div class="upload-sub">Upload a .xlsx or .csv file with the hospital billing and case rate data to populate the dashboard with real analytics.</div>
+    <div class="upload-formats">
+      <span class="fmt-tag">.xlsx</span>
+      <span class="fmt-tag">.xls</span>
+      <span class="fmt-tag">.csv</span>
+    </div>
+  </div>
+
+  <!-- DASHBOARD (hidden until data loaded) -->
+  <div id="dashboard" style="display:none">
+
+    <!-- NOTICE -->
+    <div class="notice" id="dataNotice">ℹ️ Showing analytics from <strong id="noticeFile">your file</strong> — <span id="noticeRows">0</span> records loaded. Use slicers below to filter.</div>
+
+    <!-- SLICERS -->
+    <div class="slicers-bar">
+      <div class="slicer-group">
+        <div class="slicer-label">Province</div>
+        <select class="slicer-select" id="slicerProvince" onchange="applyFilters()"><option value="">All Provinces</option></select>
+      </div>
+      <div class="slicer-group">
+        <div class="slicer-label">Diagnosis</div>
+        <select class="slicer-select" id="slicerDiagnosis" onchange="applyFilters()"><option value="">All Diagnoses</option></select>
+      </div>
+      <div class="slicer-group">
+        <div class="slicer-label">Doctor</div>
+        <select class="slicer-select" id="slicerDoctor" onchange="applyFilters()"><option value="">All Doctors</option></select>
+      </div>
+      <div class="slicer-group">
+        <div class="slicer-label">Ward</div>
+        <select class="slicer-select" id="slicerWard" onchange="applyFilters()"><option value="">All Wards</option></select>
+      </div>
+      <div class="slicer-group">
+        <div class="slicer-label">PHIC Coverage</div>
+        <select class="slicer-select" id="slicerCoverage" onchange="applyFilters()">
+          <option value="">All</option>
+          <option value="covered">PHIC Covered</option>
+          <option value="uncovered">Uncovered</option>
+        </select>
+      </div>
+      <button class="reset-btn" onclick="resetFilters()">↺ Reset</button>
+      <div class="record-count">Showing <span id="filteredCount">0</span> records</div>
+    </div>
+
+    <!-- KPI CARDS -->
+    <div class="kpi-row">
+      <div class="kpi-card k1">
+        <div class="kpi-icon">🏥</div>
+        <div class="kpi-label">Total Census</div>
+        <div class="kpi-value" id="kpi1">0</div>
+        <div class="kpi-sub">Total patient admissions</div>
+        <div class="kpi-delta neu" id="kpi1d">— records</div>
+      </div>
+      <div class="kpi-card k2">
+        <div class="kpi-icon">💰</div>
+        <div class="kpi-label">Total Hospital Charges</div>
+        <div class="kpi-value" id="kpi2">₱0</div>
+        <div class="kpi-sub">Gross billing amount</div>
+        <div class="kpi-delta pos" id="kpi2d">— avg per case</div>
+      </div>
+      <div class="kpi-card k3">
+        <div class="kpi-icon">🛡️</div>
+        <div class="kpi-label">PHIC Package Total</div>
+        <div class="kpi-value" id="kpi3">₱0</div>
+        <div class="kpi-sub">Hospital + Professional</div>
+        <div class="kpi-delta pos" id="kpi3d">— coverage rate</div>
+      </div>
+      <div class="kpi-card k4">
+        <div class="kpi-icon">📋</div>
+        <div class="kpi-label">Unique Case Codes</div>
+        <div class="kpi-value" id="kpi4">0</div>
+        <div class="kpi-sub">Distinct case rate codes</div>
+        <div class="kpi-delta neu" id="kpi4d">— case types</div>
+      </div>
+      <div class="kpi-card k5">
+        <div class="kpi-icon">⚖️</div>
+        <div class="kpi-label">PHIC vs Hospital Gap</div>
+        <div class="kpi-value" id="kpi5">₱0</div>
+        <div class="kpi-sub">Avg uncovered amount</div>
+        <div class="kpi-delta neg" id="kpi5d">— gap ratio</div>
+      </div>
+    </div>
+
+    <!-- CHARTS TOP ROW -->
+    <div class="chart-grid-top">
+      <!-- Bar: Hospital vs PHIC by Province -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Hospital Charge vs PHIC Package by Province</div>
+            <div class="card-sub">Comparative billing analysis — gap highlights uncovered charges</div>
+          </div>
+          <span class="card-tag">Bar</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartProvince" height="180"></canvas></div>
+      </div>
+      <!-- Doughnut: Case Rate Distribution -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Case Rate Distribution</div>
+            <div class="card-sub">Top case rate codes by volume</div>
+          </div>
+          <span class="card-tag">Donut</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartCaseRate" height="180"></canvas></div>
+      </div>
+      <!-- Line: Census trend -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Census Trend</div>
+            <div class="card-sub">Patient volume over time</div>
+          </div>
+          <span class="card-tag">Line</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartCensus" height="180"></canvas></div>
+      </div>
+    </div>
+
+    <!-- CHARTS BOTTOM ROW -->
+    <div class="chart-grid-bot">
+      <!-- Horizontal bar: Top Diagnoses -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Top 10 Diagnoses by Census</div>
+            <div class="card-sub">Most frequent procedures / conditions</div>
+          </div>
+          <span class="card-tag">Ranked</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartDiag" height="220"></canvas></div>
+      </div>
+      <!-- Scatter: Hospital Charge vs PHIC (bubble = census) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Doctor Performance Matrix</div>
+            <div class="card-sub">Charge vs PHIC coverage per doctor (size = census)</div>
+          </div>
+          <span class="card-tag">Bubble</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartDoctor" height="220"></canvas></div>
+      </div>
+    </div>
+
+    <!-- DEEP ANALYSIS TABLE -->
+    <div class="analysis-section">
+      <div class="section-label">Deep Analysis — Province × Ward Breakdown</div>
+      <div class="card">
+        <div style="display:flex; gap:12px; margin-bottom:14px; align-items:center; flex-wrap:wrap;">
+          <input type="text" id="tableSearch" placeholder="Search province, diagnosis, doctor..." 
+            onkeyup="renderTable()" style="
+              background: var(--surface2); border: 1px solid var(--border);
+              color: var(--text); font-family:'Inter',sans-serif; font-size:12px;
+              border-radius:6px; padding:7px 12px; outline:none; width:280px;">
+          <select id="tableSort" onchange="renderTable()" class="slicer-select" style="min-width:180px">
+            <option value="census_desc">Sort: Census (High→Low)</option>
+            <option value="charge_desc">Sort: Hospital Charge (High→Low)</option>
+            <option value="phic_desc">Sort: PHIC Package (High→Low)</option>
+            <option value="gap_desc">Sort: Gap (High→Low)</option>
+            <option value="gap_asc">Sort: Gap (Low→High)</option>
+          </select>
+          <span style="font-size:11px; color:var(--text3); margin-left:auto;">
+            Showing <span id="tableCount">0</span> rows
+          </span>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table" id="mainTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Province</th>
+                <th>Census</th>
+                <th>Hospital Charge</th>
+                <th>PHIC Package (Hosp)</th>
+                <th>Prof. Fee (PHIC)</th>
+                <th>Gap</th>
+                <th>Case Rate Code</th>
+                <th>Diagnosis</th>
+                <th>Doctor</th>
+                <th>Ward</th>
+                <th>Coverage %</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- HEATMAP -->
+    <div class="chart-grid-bot">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Ward × Province Census Heatmap</div>
+            <div class="card-sub">Intensity = total census count</div>
+          </div>
+          <span class="card-tag">Heatmap</span>
+        </div>
+        <div id="heatmapContainer"></div>
+      </div>
+      <!-- Summary Gauge -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">PHIC Coverage Health</div>
+            <div class="card-sub">Overall coverage performance</div>
+          </div>
+          <span class="card-tag">Gauge</span>
+        </div>
+        <div class="gauge-wrap">
+          <canvas id="chartGauge" width="240" height="140"></canvas>
+          <div class="gauge-val" id="gaugeVal">0%</div>
+          <div class="gauge-label">Average PHIC coverage across all cases</div>
+          <div class="gauge-tiers">
+            <div class="tier-item">
+              <div class="tier-val" id="tierLow" style="color:var(--danger)">0</div>
+              <div class="tier-label">Under 50%</div>
+            </div>
+            <div class="tier-item">
+              <div class="tier-val" id="tierMid" style="color:var(--accent4)">0</div>
+              <div class="tier-label">50–80%</div>
+            </div>
+            <div class="tier-item">
+              <div class="tier-val" id="tierHigh" style="color:var(--accent5)">0</div>
+              <div class="tier-label">Over 80%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /dashboard -->
+</div>
+
+<script>
+let rawData = [];
+let filteredData = [];
+let charts = {};
+
+// ─── FILE HANDLING ───────────────────────────────────────────────
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+}
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (file) processFile(file);
+}
+
+function processFile(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+
+      // Read raw with header:1 to get all rows as arrays — handles merged header rows
+      const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      if (rawRows.length < 2) { alert('File appears empty or has no data rows.'); return; }
+
+      // Find the best header row: the one with the most non-empty string cells
+      let headerRowIdx = 0;
+      let maxStrCells = 0;
+      for (let i = 0; i < Math.min(10, rawRows.length); i++) {
+        const strCount = rawRows[i].filter(c => typeof c === 'string' && c.trim().length > 1).length;
+        if (strCount > maxStrCells) { maxStrCells = strCount; headerRowIdx = i; }
+      }
+
+      // Build flat header list — collapse multi-row headers by joining non-empty cells above
+      // For single header row just use it directly
+      const headers = rawRows[headerRowIdx].map(h => String(h || '').replace(/\s+/g,' ').trim());
+
+      // Data rows start after header
+      const dataRows = rawRows.slice(headerRowIdx + 1).filter(row =>
+        row.some(cell => cell !== '' && cell !== null && cell !== undefined)
+      );
+
+      // Convert to objects
+      const json = dataRows.map(row => {
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = row[i] !== undefined ? row[i] : ''; });
+        return obj;
+      });
+
+      // Show debug panel so user can verify column mapping
+      showDebugPanel(headers, json.slice(0, 3));
+
+      rawData = normalizeData(json, headers);
+      filteredData = [...rawData];
+      document.getElementById('uploadZone').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+      document.getElementById('statusDot').classList.add('active');
+      document.getElementById('statusText').textContent = file.name;
+      document.getElementById('noticeFile').textContent = file.name;
+      document.getElementById('noticeRows').textContent = rawData.length.toLocaleString();
+      populateSlicers();
+      renderAll();
+    } catch(err) {
+      alert('Error reading file: ' + err.message + '\n\n' + err.stack);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ─── DEBUG PANEL ─────────────────────────────────────────────────
+function showDebugPanel(headers, sampleRows) {
+  let existing = document.getElementById('debugPanel');
+  if (existing) existing.remove();
+
+  const panel = document.createElement('div');
+  panel.id = 'debugPanel';
+  panel.style.cssText = `
+    background:#0f1f3d; border:1px solid #2563eb; border-radius:10px;
+    padding:14px 18px; margin-bottom:16px; font-size:11px; color:#93c5fd;
+  `;
+
+  const colList = headers.filter(h => h).map((h,i) =>
+    `<span style="background:#1e3a6e;border-radius:4px;padding:2px 7px;margin:2px;display:inline-block;color:#7dd3fc">[${i}] ${h}</span>`
+  ).join('');
+
+  panel.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong style="color:#60a5fa">📋 Detected ${headers.filter(h=>h).length} columns from your file</strong>
+      <span onclick="document.getElementById('debugPanel').remove()" style="cursor:pointer;color:#475569;font-size:16px">✕</span>
+    </div>
+    <div style="margin-bottom:8px;line-height:2">${colList}</div>
+    <div style="color:#475569;font-size:10px">Expected headers: <strong style="color:#60a5fa">PROVINCE · Census · HOSPITAL PHIC PACKAGE VS HOSPITAL CHARGE · HOSPITAL CHARGE · HOSPITAL PHIC PACKAGE · PROFESSIONAL PHIC PACKAGE · CASE RATE CODE · CENSUS · DIAGNOSIS · DOCTOR · WARD</strong></div>
+  `;
+  document.getElementById('dataNotice').after(panel);
+}
+
+// ─── NORMALIZE ───────────────────────────────────────────────────
+function normalizeData(json, headers) {
+  // ── Column detection by POSITION (not substring match) ──────────
+  // This prevents "HOSPITAL CHARGE" matching inside "PHIC VS HOSPITAL CHARGE"
+  // Strategy:
+  //   1. Score every header against each target using priority rules:
+  //      EXACT > STARTS_WITH > ENDS_WITH > CONTAINS  (longer match wins ties)
+  //   2. Once a column is claimed, it is removed from the pool so two
+  //      targets cannot collide on the same column.
+
+  const normH = headers.map(h => h.toUpperCase().replace(/\s+/g,' ').trim());
+
+  function bestCol(pool, ...patterns) {
+    // Returns index into headers[] of the best available match
+    let best = -1, bestScore = 0;
+    for (const pat of patterns) {
+      const p = pat.toUpperCase().replace(/\s+/g,' ').trim();
+      pool.forEach(idx => {
+        const h = normH[idx];
+        let score = 0;
+        if (h === p)               score = 400 + p.length;  // exact
+        else if (h.startsWith(p))  score = 300 + p.length;  // starts with
+        else if (h.endsWith(p))    score = 200 + p.length;  // ends with
+        else if (h.includes(p))    score = 100 + p.length;  // contains
+        if (score > bestScore) { bestScore = score; best = idx; }
+      });
+      if (best !== -1) break; // stop at first pattern that finds something
+    }
+    if (best !== -1) pool.delete(best);
+    return best >= 0 ? headers[best] : null;
+  }
+
+  // Available column indices (each claimed at most once)
+  const pool = new Set(headers.map((_, i) => i).filter(i => normH[i]));
+
+  // Exact column order from Excel:
+  // PROVINCE | Census | HOSPITAL PHIC PACKAGE VS HOSPITAL CHARGE | HOSPITAL CHARGE | HOSPITAL PHIC PACKAGE | PROFESSIONAL PHIC PACKAGE | CASE RATE CODE | CENSUS | DIAGNOSIS | DOCTOR | WARD
+  const colProvince    = bestCol(pool, 'PROVINCE', 'PROV');
+  const colCensusFirst = bestCol(pool, 'CENSUS');                             // first Census col (col B)
+  const colPhicVsHosp  = bestCol(pool, 'HOSPITAL PHIC PACKAGE VS HOSPITAL CHARGE', 'PHIC PACKAGE VS HOSPITAL', 'PHIC VS HOSPITAL', 'PHIC VS');
+  const colHospCharge  = bestCol(pool, 'HOSPITAL CHARGE');
+  const colPhicHosp    = bestCol(pool, 'HOSPITAL PHIC PACKAGE', 'HOSPITAL PHIC', 'HOSP PHIC');
+  const colPhicProf    = bestCol(pool, 'PROFESSIONAL PHIC PACKAGE', 'PROFESSIONAL PHIC', 'PROF PHIC', 'PROFESSIONAL');
+  const colCaseCode    = bestCol(pool, 'CASE RATE CODE', 'CASE CODE', 'CASE RATE');
+  const colCensus      = bestCol(pool, 'CENSUS');                             // second CENSUS col (col H)
+  const colProcedure   = bestCol(pool, 'DIAGNOSIS', 'PROCEDURE');
+  const colDoctor      = bestCol(pool, 'DOCTOR', 'NAME');
+  const colWard        = bestCol(pool, 'WARD');
+  const colCensusCount = null;
+
+  // Log mapping for debug
+  console.table({
+    'PROVINCE':                           colProvince,
+    'Census (col B)':                     colCensusFirst,
+    'HOSP PHIC PKG VS HOSP CHARGE':       colPhicVsHosp,
+    'HOSPITAL CHARGE':                    colHospCharge,
+    'HOSPITAL PHIC PACKAGE':              colPhicHosp,
+    'PROFESSIONAL PHIC PACKAGE':          colPhicProf,
+    'CASE RATE CODE':                     colCaseCode,
+    'CENSUS (col H)':                     colCensus,
+    'DIAGNOSIS':                          colProcedure,
+    'DOCTOR':                             colDoctor,
+    'WARD':                               colWard,
+  });
+
+  function getVal(row, col) {
+    if (!col) return '';
+    return String(row[col] !== undefined && row[col] !== null ? row[col] : '').trim();
+  }
+  function getNum(row, col) {
+    const v = getVal(row, col);
+    const n = parseFloat(String(v).replace(/[₱,\s]/g, ''));
+    return isNaN(n) ? 0 : n;
+  }
+
+  return json.map((r, i) => {
+    const hosp      = getNum(r, colHospCharge);
+    const phicHosp  = getNum(r, colPhicHosp);
+    const phicProf  = getNum(r, colPhicProf);
+    const phicTotal = phicHosp + phicProf;
+    const coverage  = hosp > 0 ? Math.min((phicTotal / hosp) * 100, 100) : 0;
+
+    const province  = getVal(r, colProvince)  || 'Unknown';
+    const diagnosis = getVal(r, colProcedure) || 'Unspecified';
+    const doctor    = getVal(r, colDoctor)    || 'Unknown';
+    const ward      = getVal(r, colWard)      || 'General';
+    const caseCode  = getVal(r, colCaseCode)  || 'N/A';
+    const censusRaw = getNum(r, colCensus);
+
+    return {
+      idx: i,
+      province,
+      census: censusRaw > 0 ? censusRaw : 1,
+      hospitalCharge: hosp,
+      phicPackageHosp: phicHosp,
+      phicProf,
+      phicTotal,
+      caseRateCode: caseCode,
+      diagnosis,
+      doctor,
+      ward,
+      phicVsHosp: getVal(r, colPhicVsHosp),
+      coverage,
+      gap: Math.max(hosp - phicTotal, 0),
+    };
+  });
+}
+
+// ─── SLICERS ─────────────────────────────────────────────────────
+function populateSlicers() {
+  fillSlicer('slicerProvince',  [...new Set(rawData.map(d => d.province))].filter(v=>v&&v.trim()).sort());
+  fillSlicer('slicerDiagnosis', [...new Set(rawData.map(d => d.diagnosis))].filter(v=>v&&v.trim()).sort().slice(0,100));
+  fillSlicer('slicerDoctor',    [...new Set(rawData.map(d => d.doctor))].filter(v=>v&&v.trim()).sort());
+  fillSlicer('slicerWard',      [...new Set(rawData.map(d => d.ward))].filter(v=>v&&v.trim()).sort());
+}
+function fillSlicer(id, vals) {
+  const el = document.getElementById(id);
+  const firstOpt = el.options[0].cloneNode(true);
+  el.innerHTML = '';
+  el.appendChild(firstOpt);
+  vals.forEach(v => {
+    if (v === null || v === undefined || String(v).trim() === '') return;
+    const o = document.createElement('option');
+    o.value = String(v).trim();
+    o.textContent = String(v).trim();
+    el.appendChild(o);
+  });
+  // Show count in label
+  const label = el.closest && el.closest('.slicer-group') && el.closest('.slicer-group').querySelector('.slicer-label');
+  if (label) {
+    label.textContent = label.textContent.replace(/\s*\(\d+\)$/, '') + ' (' + vals.length + ')';
+  }
+}
+function applyFilters() {
+  const prov = document.getElementById('slicerProvince').value;
+  const diag = document.getElementById('slicerDiagnosis').value;
+  const doc = document.getElementById('slicerDoctor').value;
+  const ward = document.getElementById('slicerWard').value;
+  const cov = document.getElementById('slicerCoverage').value;
+  filteredData = rawData.filter(d => {
+    if (prov && d.province !== prov) return false;
+    if (diag && d.diagnosis !== diag) return false;
+    if (doc && d.doctor !== doc) return false;
+    if (ward && d.ward !== ward) return false;
+    if (cov === 'covered' && d.coverage < 50) return false;
+    if (cov === 'uncovered' && d.coverage >= 50) return false;
+    return true;
+  });
+  renderAll();
+}
+function resetFilters() {
+  ['slicerProvince','slicerDiagnosis','slicerDoctor','slicerWard','slicerCoverage']
+    .forEach(id => document.getElementById(id).value = '');
+  filteredData = [...rawData];
+  renderAll();
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────────
+function renderAll() {
+  renderKPIs();
+  renderChartProvince();
+  renderChartCaseRate();
+  renderChartCensus();
+  renderChartDiag();
+  renderChartDoctor();
+  renderTable();
+  renderHeatmap();
+  renderGauge();
+  document.getElementById('filteredCount').textContent = filteredData.length.toLocaleString();
+}
+
+// ─── KPIs ─────────────────────────────────────────────────────────
+function fmt(n) {
+  if (n >= 1e6) return '₱' + (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return '₱' + (n/1e3).toFixed(1) + 'K';
+  return '₱' + n.toFixed(0);
+}
+function renderKPIs() {
+  const d = filteredData;
+  const totalCensus = d.reduce((a,r) => a + r.census, 0);
+  const totalCharge = d.reduce((a,r) => a + r.hospitalCharge, 0);
+  const totalPhic = d.reduce((a,r) => a + r.phicTotal, 0);
+  const uniqueCodes = new Set(d.map(r => r.caseRateCode)).size;
+  const avgGap = d.length ? d.reduce((a,r) => a + r.gap, 0) / d.length : 0;
+  const avgCoverage = totalCharge > 0 ? (totalPhic / totalCharge) * 100 : 0;
+  const avgCharge = d.length ? totalCharge / d.length : 0;
+
+  document.getElementById('kpi1').textContent = totalCensus.toLocaleString();
+  document.getElementById('kpi1d').textContent = `${d.length} records`;
+  document.getElementById('kpi2').textContent = fmt(totalCharge);
+  document.getElementById('kpi2d').textContent = `Avg: ${fmt(avgCharge)} / case`;
+  document.getElementById('kpi3').textContent = fmt(totalPhic);
+  document.getElementById('kpi3d').textContent = `Coverage: ${avgCoverage.toFixed(1)}%`;
+  document.getElementById('kpi4').textContent = uniqueCodes.toLocaleString();
+  document.getElementById('kpi4d').textContent = `${new Set(d.map(r => r.diagnosis)).size} diagnoses`;
+  document.getElementById('kpi5').textContent = fmt(avgGap);
+  document.getElementById('kpi5d').textContent = `Gap ratio: ${totalCharge > 0 ? ((d.reduce((a,r)=>a+r.gap,0)/totalCharge)*100).toFixed(1) : 0}%`;
+}
+
+// ─── CHART HELPERS ────────────────────────────────────────────────
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+const COLORS = ['#2563eb','#06b6d4','#8b5cf6','#f59e0b','#10b981','#ef4444','#ec4899','#14b8a6','#f97316','#a855f7'];
+const gridColor = 'rgba(31,48,88,0.6)';
+const baseOpts = {
+  responsive: true, maintainAspectRatio: true,
+  plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11, family: 'Inter' }, boxWidth: 12 } } },
+  scales: {
+    x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: gridColor } },
+    y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: gridColor } }
+  }
+};
+
+function groupBy(data, key, valKey) {
+  const map = {};
+  data.forEach(d => {
+    const k = d[key] || 'Unknown';
+    if (!map[k]) map[k] = 0;
+    map[k] += valKey ? d[valKey] : 1;
+  });
+  return map;
+}
+
+// ─── CHART: Province Bar ──────────────────────────────────────────
+function renderChartProvince() {
+  destroyChart('province');
+  const provs = [...new Set(filteredData.map(d => d.province))].slice(0, 12);
+  const charges = provs.map(p => filteredData.filter(d => d.province === p).reduce((a,r)=>a+r.hospitalCharge,0));
+  const phics = provs.map(p => filteredData.filter(d => d.province === p).reduce((a,r)=>a+r.phicTotal,0));
+  const labels = provs.map(p => p.length > 14 ? p.slice(0,14)+'…' : p);
+  charts['province'] = new Chart(document.getElementById('chartProvince'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Hospital Charge', data: charges, backgroundColor: 'rgba(37,99,235,0.7)', borderRadius: 4 },
+        { label: 'PHIC Package', data: phics, backgroundColor: 'rgba(6,182,212,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: { ...baseOpts,
+      plugins: { ...baseOpts.plugins, tooltip: { callbacks: { label: ctx => ' ₱' + ctx.raw.toLocaleString() } } },
+      scales: { x: baseOpts.scales.x, y: { ...baseOpts.scales.y, ticks: { ...baseOpts.scales.y.ticks, callback: v => v >= 1e6 ? '₱'+(v/1e6).toFixed(1)+'M' : '₱'+(v/1e3).toFixed(0)+'K' } } }
+    }
+  });
+}
+
+// ─── CHART: Case Rate Doughnut ────────────────────────────────────
+function renderChartCaseRate() {
+  destroyChart('caserate');
+  const counts = groupBy(filteredData, 'caseRateCode');
+  const sorted = Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0, 8);
+  charts['caserate'] = new Chart(document.getElementById('chartCaseRate'), {
+    type: 'doughnut',
+    data: { labels: sorted.map(s=>s[0]), datasets: [{ data: sorted.map(s=>s[1]), backgroundColor: COLORS, borderWidth: 2, borderColor: '#111827' }] },
+    options: { responsive: true, maintainAspectRatio: true, cutout: '65%',
+      plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 10 } } } }
+  });
+}
+
+// ─── CHART: Census Line ───────────────────────────────────────────
+function renderChartCensus() {
+  destroyChart('census');
+  // Group by row batches of 10 (simulate time series if no date col)
+  const batchSize = Math.max(1, Math.floor(filteredData.length / 12));
+  const points = [];
+  for (let i = 0; i < filteredData.length; i += batchSize) {
+    const chunk = filteredData.slice(i, i + batchSize);
+    points.push(chunk.reduce((a,r)=>a+r.census,0));
+  }
+  const labels = points.map((_, i) => `Seg ${i+1}`);
+  charts['census'] = new Chart(document.getElementById('chartCensus'), {
+    type: 'line',
+    data: { labels, datasets: [{
+      label: 'Census', data: points,
+      borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)',
+      fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#8b5cf6'
+    }] },
+    options: { ...baseOpts, plugins: { legend: { display: false } } }
+  });
+}
+
+// ─── CHART: Diagnoses Horizontal ─────────────────────────────────
+function renderChartDiag() {
+  destroyChart('diag');
+  const counts = groupBy(filteredData, 'diagnosis');
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  charts['diag'] = new Chart(document.getElementById('chartDiag'), {
+    type: 'bar',
+    data: { labels: sorted.map(s=>s[0].length>28?s[0].slice(0,28)+'…':s[0]), datasets: [{
+      label: 'Cases', data: sorted.map(s=>s[1]),
+      backgroundColor: COLORS, borderRadius: 4
+    }] },
+    options: { ...baseOpts, indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: { x: baseOpts.scales.x, y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { display: false } } }
+    }
+  });
+}
+
+// ─── CHART: Doctor Bubble ─────────────────────────────────────────
+function renderChartDoctor() {
+  destroyChart('doctor');
+  const docMap = {};
+  filteredData.forEach(d => {
+    if (!docMap[d.doctor]) docMap[d.doctor] = { charge: 0, phic: 0, census: 0 };
+    docMap[d.doctor].charge += d.hospitalCharge;
+    docMap[d.doctor].phic += d.phicTotal;
+    docMap[d.doctor].census += d.census;
+  });
+  const docs = Object.entries(docMap).sort((a,b)=>b[1].census-a[1].census).slice(0,15);
+  const maxCensus = Math.max(...docs.map(d=>d[1].census));
+  const bubbles = docs.map((d, i) => ({
+    x: d[1].charge / 1000, y: d[1].phic / 1000,
+    r: Math.max(4, (d[1].census / maxCensus) * 30),
+    label: d[0]
+  }));
+  charts['doctor'] = new Chart(document.getElementById('chartDoctor'), {
+    type: 'bubble',
+    data: { datasets: docs.map((d, i) => ({
+      label: d[0], data: [bubbles[i]],
+      backgroundColor: COLORS[i % COLORS.length] + '99',
+      borderColor: COLORS[i % COLORS.length]
+    })) },
+    options: { responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ₱${(ctx.raw.x*1000).toLocaleString()} charge` } } },
+      scales: {
+        x: { ...baseOpts.scales.x, title: { display: true, text: 'Hospital Charge (000s)', color: '#64748b', font:{size:10} } },
+        y: { ...baseOpts.scales.y, title: { display: true, text: 'PHIC Coverage (000s)', color: '#64748b', font:{size:10} } }
+      }
+    }
+  });
+}
+
+// ─── TABLE ────────────────────────────────────────────────────────
+function renderTable() {
+  const search = document.getElementById('tableSearch').value.toLowerCase();
+  const sort = document.getElementById('tableSort').value;
+  let data = filteredData.filter(d =>
+    [d.province, d.diagnosis, d.doctor, d.ward, d.caseRateCode].some(v => v.toLowerCase().includes(search))
+  );
+  if (sort === 'census_desc') data.sort((a,b) => b.census - a.census);
+  else if (sort === 'charge_desc') data.sort((a,b) => b.hospitalCharge - a.hospitalCharge);
+  else if (sort === 'phic_desc') data.sort((a,b) => b.phicTotal - a.phicTotal);
+  else if (sort === 'gap_desc') data.sort((a,b) => b.gap - a.gap);
+  else if (sort === 'gap_asc') data.sort((a,b) => a.gap - b.gap);
+
+  document.getElementById('tableCount').textContent = data.length.toLocaleString();
+  const tbody = document.getElementById('tableBody');
+  const rows = data.slice(0, 200);
+  tbody.innerHTML = rows.map((d, i) => {
+    const covPct = d.coverage.toFixed(1);
+    const pillClass = d.coverage >= 80 ? 'pill-green' : d.coverage >= 50 ? 'pill-amber' : 'pill-red';
+    const barW = Math.min(d.coverage, 100);
+    return `<tr>
+      <td style="color:var(--text3)">${i+1}</td>
+      <td>${d.province}</td>
+      <td style="font-weight:600">${d.census.toLocaleString()}</td>
+      <td>₱${d.hospitalCharge.toLocaleString()}</td>
+      <td>₱${d.phicPackageHosp.toLocaleString()}</td>
+      <td>₱${d.phicProf.toLocaleString()}</td>
+      <td style="color:var(--danger)">₱${d.gap.toLocaleString()}</td>
+      <td><span class="pill pill-blue">${d.caseRateCode}</span></td>
+      <td style="max-width:160px; overflow:hidden; text-overflow:ellipsis">${d.diagnosis}</td>
+      <td>${d.doctor}</td>
+      <td><span class="pill pill-purple">${d.ward}</span></td>
+      <td>
+        <span class="pill ${pillClass}">${covPct}%</span>
+        <div class="bar-mini"><div class="bar-fill" style="width:${barW}%; background:${d.coverage>=80?'var(--accent5)':d.coverage>=50?'var(--accent4)':'var(--danger)'}"></div></div>
+      </td>
+    </tr>`;
+  }).join('');
+  if (data.length > 200) {
+    tbody.innerHTML += `<tr><td colspan="12" style="text-align:center; color:var(--text3); padding:12px;">… and ${(data.length-200).toLocaleString()} more rows. Use filters to narrow down.</td></tr>`;
+  }
+}
+
+// ─── HEATMAP ──────────────────────────────────────────────────────
+function renderHeatmap() {
+  const container = document.getElementById('heatmapContainer');
+  const provinces = [...new Set(filteredData.map(d => d.province))].slice(0, 8);
+  const wards = [...new Set(filteredData.map(d => d.ward))].slice(0, 6);
+  if (!provinces.length || !wards.length) { container.innerHTML = '<div style="color:var(--text3);padding:20px;text-align:center">No data to display</div>'; return; }
+
+  const matrix = {};
+  filteredData.forEach(d => {
+    const k = `${d.province}|${d.ward}`;
+    matrix[k] = (matrix[k] || 0) + d.census;
+  });
+  const maxVal = Math.max(...Object.values(matrix), 1);
+
+  let html = `<div class="heatmap-col-labels"><div style="width:80px;min-width:80px"></div>`;
+  wards.forEach(w => html += `<div class="heatmap-col-label" style="flex:1">${w.length>8?w.slice(0,8)+'…':w}</div>`);
+  html += '</div><div class="heatmap-grid">';
+  provinces.forEach(p => {
+    html += `<div class="heatmap-row"><div class="heatmap-label" title="${p}">${p.length>12?p.slice(0,12)+'…':p}</div><div class="heatmap-cells">`;
+    wards.forEach(w => {
+      const val = matrix[`${p}|${w}`] || 0;
+      const intensity = val / maxVal;
+      const r = Math.round(37 + intensity * (6 - 37));
+      const g = Math.round(99 + intensity * (182 - 99));
+      const b = Math.round(235 + intensity * (212 - 235));
+      const bg = `rgba(${r},${g},${b},${0.15 + intensity * 0.85})`;
+      const textColor = intensity > 0.5 ? '#0b1120' : '#94a3b8';
+      html += `<div class="heatmap-cell" style="background:${bg};color:${textColor}" title="${p} / ${w}: ${val}">${val||''}</div>`;
+    });
+    html += '</div></div>';
+  });
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+// ─── GAUGE ────────────────────────────────────────────────────────
+function renderGauge() {
+  const totalCharge = filteredData.reduce((a,r)=>a+r.hospitalCharge,0);
+  const totalPhic = filteredData.reduce((a,r)=>a+r.phicTotal,0);
+  const pct = totalCharge > 0 ? Math.min((totalPhic/totalCharge)*100, 100) : 0;
+
+  const low = filteredData.filter(d=>d.coverage<50).length;
+  const mid = filteredData.filter(d=>d.coverage>=50&&d.coverage<80).length;
+  const high = filteredData.filter(d=>d.coverage>=80).length;
+
+  document.getElementById('gaugeVal').textContent = pct.toFixed(1) + '%';
+  document.getElementById('tierLow').textContent = low.toLocaleString();
+  document.getElementById('tierMid').textContent = mid.toLocaleString();
+  document.getElementById('tierHigh').textContent = high.toLocaleString();
+
+  destroyChart('gauge');
+  const canvas = document.getElementById('chartGauge');
+  const pct1 = Math.min(pct / 100, 1);
+  charts['gauge'] = new Chart(canvas, {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [pct1 * 100, 100 - pct1 * 100],
+        backgroundColor: [pct >= 80 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444', '#1a2235'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      cutout: '72%', circumference: 180, rotation: -90,
+      responsive: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }
+    }
+  });
+}
+</script>
+</body>
+</html>
